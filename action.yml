@@ -1,0 +1,101 @@
+name: "AuthiChain Agent Validator"
+description: "Zero-dependency validator for A2A v1.0 Agent Cards (/.well-known/agent-card.json) and SI-RUNTIME-ATTESTATION-v0.1 payloads."
+author: "AuthiChain"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  mode:
+    description: "Validation mode: 'a2a-card' or 'si-runtime'."
+    required: true
+  input:
+    description: "Local file path or HTTP(S) URL to the Agent Card or SI-RUNTIME-ATTESTATION-v0.1 JSON/JWS document."
+    required: true
+  jwks:
+    description: "Optional local file path or HTTP(S) URL to the caller JWKS for JWS verification and approval_key exclusion checks."
+    required: false
+    default: ""
+  expected-nonce:
+    description: "Optional expected caller nonce (exact match check for si-runtime mode)."
+    required: false
+    default: ""
+  strict:
+    description: "Treat warnings (legacy v0.3.x fields, missing JWS signature) as failures."
+    required: false
+    default: "false"
+  format:
+    description: "Output format: 'text' or 'json'."
+    required: false
+    default: "text"
+
+outputs:
+  valid:
+    description: "'true' if validation passed, 'false' otherwise."
+    value: ${{ steps.run-validator.outputs.valid }}
+  result-json:
+    description: "Full JSON validation report."
+    value: ${{ steps.run-validator.outputs.result-json }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Verify Node.js 18+
+      shell: bash
+      run: |
+        NODE_MAJOR=$(node -p "process.versions.node.split('.')[0]")
+        if [ "$NODE_MAJOR" -lt 18 ]; then
+          echo "::error::AuthiChain Agent Validator requires Node.js 18+ (found $(node -v))."
+          exit 2
+        fi
+
+    - name: Run AuthiChain Agent Validator
+      id: run-validator
+      shell: bash
+      env:
+        AC_MODE: ${{ inputs.mode }}
+        AC_INPUT: ${{ inputs.input }}
+        AC_JWKS: ${{ inputs.jwks }}
+        AC_NONCE: ${{ inputs.expected-nonce }}
+        AC_STRICT: ${{ inputs.strict }}
+        AC_FORMAT: ${{ inputs.format }}
+      run: |
+        ARGS=(--mode "$AC_MODE" --input "$AC_INPUT" --format json)
+        if [ -n "$AC_JWKS" ]; then
+          ARGS+=(--jwks "$AC_JWKS")
+        fi
+        if [ -n "$AC_NONCE" ]; then
+          ARGS+=(--expected-nonce "$AC_NONCE")
+        fi
+        if [ "$AC_STRICT" = "true" ]; then
+          ARGS+=(--strict)
+        fi
+
+        set +e
+        RESULT=$(node "${{ github.action_path }}/bin/validate.mjs" "${ARGS[@]}")
+        EXIT_CODE=$?
+        set -e
+
+        {
+          echo "result-json<<__AC_EOF__"
+          echo "$RESULT"
+          echo "__AC_EOF__"
+        } >> "$GITHUB_OUTPUT"
+
+        if [ "$EXIT_CODE" -eq 0 ]; then
+          echo "valid=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "valid=false" >> "$GITHUB_OUTPUT"
+        fi
+
+        if [ "$AC_FORMAT" = "json" ]; then
+          echo "$RESULT"
+        else
+          TEXT_ARGS=(--mode "$AC_MODE" --input "$AC_INPUT" --format text)
+          [ -n "$AC_JWKS" ] && TEXT_ARGS+=(--jwks "$AC_JWKS")
+          [ -n "$AC_NONCE" ] && TEXT_ARGS+=(--expected-nonce "$AC_NONCE")
+          [ "$AC_STRICT" = "true" ] && TEXT_ARGS+=(--strict)
+          node "${{ github.action_path }}/bin/validate.mjs" "${TEXT_ARGS[@]}" || true
+        fi
+
+        exit "$EXIT_CODE"

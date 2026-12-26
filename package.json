@@ -1,0 +1,57 @@
+{
+  "name": "@authichain/agent-validator",
+  "version": "0.1.2",
+  "description": "Zero-dependency Node 18+ validator and GitHub Action for A2A v1.0 Agent Cards and SI-RUNTIME-ATTESTATION-v0.1 payloads.",
+  "type": "module",
+  "author": "AuthiChain <https://authichain.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/undone0603/authichain-agent-validator#readme",
+  "bugs": {
+    "url": "https://github.com/undone0603/authichain-agent-validator/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "authichain-validate": "./bin/validate.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./a2a-card": "./src/a2a-card.mjs",
+    "./si-runtime": "./src/si-runtime.mjs",
+    "./jws": "./src/jws.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "spec/",
+    "action.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/self-test.mjs",
+    "validate": "node bin/validate.mjs"
+  },
+  "keywords": [
+    "authichain",
+    "a2a",
+    "agent-card",
+    "si-runtime-attestation",
+    "jws",
+    "ed25519",
+    "es256",
+    "did-key",
+    "github-action",
+    "zero-dependency"
+  ],
+  "dependencies": {},
+  "devDependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/undone0603/authichain-agent-validator.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
